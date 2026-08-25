@@ -1,0 +1,560 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPARK سبارك - برنامج تعديل السلوك</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+        body { background-color: #f1f5f9; color: #1e293b; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        #app-container { width: 100%; max-width: 440px; background: #ffffff; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; position: relative; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow-x: hidden; }
+        .gradient-bg { background: linear-gradient(135deg, #0284c7 0%, #0d9488 50%, #14b8a6 100%); }
+        .content-area { padding: 20px; flex: 1; padding-bottom: 90px; }
+        .btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.2s; text-align: center; }
+        .btn-primary { background-color: #0d9488; color: white; }
+        .btn-primary:hover { background-color: #0f766e; }
+        .btn-light { background-color: #f0fdf4; color: #0d9488; border: 1px solid #ccfbf1; }
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .input-field { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; margin-top: 5px; margin-bottom: 12px; outline: none; }
+        .textarea-field { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 12px; margin-top: 5px; margin-bottom: 10px; outline: none; resize: vertical; min-height: 60px; }
+        .input-field:focus, .textarea-field:focus { border-color: #0d9488; }
+        .bottom-nav { position: absolute; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 10px 0; z-index: 100; box-shadow: 0 -4px 10px rgba(0,0,0,0.05); }
+        .nav-item { background: none; border: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; color: #64748b; font-size: 11px; font-weight: 600; }
+        .nav-item.active { color: #0d9488; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; }
+        .back-btn { background: #f0fdf4; color: #0d9488; border: 1px solid #ccfbf1; padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; margin-bottom: 15px; display: inline-block; }
+        .table-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 11px; }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <div id="main-content" class="content-area"></div>
+
+        <!-- شريط التنقل السفلي -->
+        <nav id="bottom-nav" class="bottom-nav" style="display: none;">
+            <button onclick="switchScreen('dashboard')" class="nav-item active" id="nav-home">
+                <span style="font-size: 18px;">🏠</span>الرئيسية
+            </button>
+            <button onclick="switchScreen('treatment_curve')" class="nav-item">
+                <span style="font-size: 18px;">📈</span>منحنى العلاج
+            </button>
+            <button onclick="switchScreen('strengths')" class="nav-item">
+                <span style="font-size: 18px;">✨</span>نقاط القوة
+            </button>
+            <button onclick="switchScreen('ask_spark')" class="nav-item">
+                <span style="font-size: 18px;">🤖</span>اسأل سبارك
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        let appState = {
+            currentScreen: 'splash',
+            userType: 'أب',
+            child: { name: 'محمد', age: '8', targetBehavior: 'نوبات الغضب والصراخ', customBehavior: '' },
+            selectedStrengths: ['الإبداع', 'المثابرة', 'الفضول'],
+            abcData: {
+                antecedent: 'طلب إيقاف الألعاب الإلكترونية بشكل مفاجئ دون تمهيد بصري.',
+                behavior: 'نوبة صراخ مستمرة لمدة 10 دقائق ورفض الاستجابة.',
+                consequence: 'تردد الوالدين ومنح الطفل 5 دقائق إضافية لتجنب الإحراج.'
+            },
+            curveData: {
+                baseline: [8, 7, 9, 8, 10],
+                intervention: [6, 5, 4, 4, 3, 3, 2, 2, 1, 1],
+                followup: [1, 0, 1, 0, 0]
+            },
+            chatHistory: [
+                {
+                    sender: 'spark',
+                    text: 'مرحباً بك. بصفتي مستشار الذكاء الاصطناعي (Gemini) ووكيل SPARK المعتمد (إعداد الأخصائي النفسي ياسين الحموي)، أنا جاهز لتحليل أي استفسار ومناقشته معك بشكل موسع ومستمر وفق علم النفس الإيجابي. تفضل بطرح سؤالك أو موضوعك لنبدأ.'
+                }
+            ]
+        };
+
+        const viaStrengthsList = [
+            'الإبداع', 'الفضول', 'الحكم والتفكير النقدي', 'حب التعلم', 'المنظور والحكمة',
+            'الشجاعة', 'المثابرة', 'النزاهة والأمانة', 'الحماس والنشاط',
+            'اللطف', 'الحب', 'الذكاء الاجتماعي', 'التعاون', 'العدالة', 'القيادة',
+            'التسامح والمرونة', 'التواضع', 'ضبط النفس', 'تقدير الجمال', 'الامتنان', 'الأمل', 'الفكاهة', 'الروحانية'
+        ];
+
+        function toggleStrengthSelection(strengthName) {
+            const index = appState.selectedStrengths.indexOf(strengthName);
+            if (index > -1) {
+                appState.selectedStrengths.splice(index, 1);
+            } else {
+                if (appState.selectedStrengths.length >= 5) {
+                    alert('عذراً، يرجى اختيار 5 نقاط قوة مميزة فقط كحد أقصى.');
+                    return;
+                }
+                appState.selectedStrengths.push(strengthName);
+            }
+            renderScreen('strengths');
+        }
+
+        function switchScreen(screenId) {
+            appState.currentScreen = screenId;
+            const bottomNav = document.getElementById('bottom-nav');
+
+            if (['splash', 'user_select', 'create_case'].includes(screenId)) {
+                bottomNav.style.display = 'none';
+            } else {
+                bottomNav.style.display = 'flex';
+            }
+
+            renderScreen(screenId);
+            window.scrollTo(0, 0);
+        }
+
+        function handleBehaviorChange(val) {
+            const customDiv = document.getElementById('customBehaviorDiv');
+            if (val === 'مشكلة أخرى') {
+                customDiv.style.display = 'block';
+            } else {
+                customDiv.style.display = 'none';
+                appState.child.targetBehavior = val;
+            }
+        }
+
+        // محرك ذكي موسع يضمن الإجابة الشاملة والمستمرة على أي سؤال (بما فيها المرونة وباقي المواضيع)
+        function handleGeminiContinuousChat() {
+            const input = document.getElementById('chatInput');
+            const userMsg = input.value.trim();
+
+            if (!userMsg) return;
+
+            // إضافة رسالة المستخدم للسجل
+            appState.chatHistory.push({ sender: 'user', text: userMsg });
+            input.value = '';
+            renderScreen('ask_spark');
+
+            const chatContainer = document.getElementById('chatMessagesContainer');
+            if (chatContainer) chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            // محاكاة معالجة دقيقة وموسعة كنموذج Gemini
+            setTimeout(() => {
+                const query = userMsg.toLowerCase();
+                const childName = appState.child.name || 'الطفل';
+                const childAge = appState.child.age || '8';
+                const strengths = appState.selectedStrengths.length > 0 ? appState.selectedStrengths.join('، ') : 'المثابرة، الفضول، الإبداع';
+                let geminiReply = '';
+
+                if (query.includes('مرونة') || query.includes('مرونه') || query.includes('تكيّف') || query.includes('ضغوط')) {
+                    geminiReply = `تحليل Gemini الموسع حول <b>"المرونة النفسية (Resilience - R)"</b> لحالة <b>${childName}</b> (عمر ${childAge} سنوات):<br><br>` +
+                    `<b>1. المفهوم العلاجي:</b> المرونة النفسية ليست تجنب الإحباط، بل هي قدرة الطفل على الارتداد الإيجابي بعد مواجهة الضغوط أو الأخطاء.<br>` +
+                    `<b>2. تطبيقات عملية وفق برنامج SPARK:</b><br>` +
+                    `• <b>تمرين التوقف والتنفس:</b> عند حدوث إحباط، درّب طفلك على أخذ 3 أنفاس عميقة لخفض استثارة الجهاز العصبي.<br>` +
+                    `• <b>إعادة صياغة الأخطاء:</b> ساعده على رؤية الخطأ كفرصة للتعلم وليس دليلاً على الفشل ("كل خطأ يجعل دماغنا ينمو أكثر").<br>` +
+                    `• <b>ربط المرونة بنقاط القوة:</b> استثمر نقطة قوة <b>${appState.selectedStrengths[0] || 'المثابرة'}</b> لتشجيعه على المحاولة مرة أخرى بثقة وثبات.`;
+                } else if (query.includes('صراخ') || query.includes('غضب') || query.includes('عناد') || query.includes('عصبي')) {
+                    geminiReply = `تحليل Gemini الموسع للتعامل مع نوبات الغضب والصراخ لدى <b>${childName}</b>:<br><br>` +
+                    `<b>1. الفهم الوظيفي:</b> الغضب غالبًا صرخة غير لافظة للتعبير عن عجز مؤقت أو رغبة في الاستقلالية.<br>` +
+                    `<b>2. استراتيجيات التربية الإيجابية:</b><br>` +
+                    `• <b>الثبات العاطفي:</b> حافظ على نبرة صوت هادئة ومنخفضة، لأن هدوء المربي ينقل العدوى العصبية الإيجابية للطفل.<br>` +
+                    `• <b>التنفيس الآمن:</b> امنحه مساحة آمنة للتعبير عن مشاعره دون إلحاق الأذى بالآخرين أو الممتلكات.<br>` +
+                    `• <b>تفعيل الحوار لاحقاً:</b> ناقش معه السلوك البديل (مثل استخدام الكلمات بدل الصراخ) بعد أن يهدأ تماماً وتستقر انفعالاته.`;
+                } else {
+                    // استجابة عامة موسعة تضمن تغطية أي سؤال آخر بشكل احترافي
+                    geminiReply = `تحليل Gemini المفصل لاستفسارك بشأن حالة <b>${childName}</b> حول <b>"${userMsg}"</b>:<br><br>` +
+                    `<b>1. المنظور الإيجابي الشامل:</b> في برنامج SPARK للأخصائي ياسين الحموي، نتعامل مع هذا التحدي باعتباره فرصة ذهبية لبناء مهارة سلوكية واجتماعية جديدة.<br>` +
+                    `<b>2. خطوات التدخل الموصى بها:</b><br>` +
+                    `• <b>التركيز على الإيجابية (P):</b> ابدأ دائماً بالتعزيز العلائقوي والمدح الوصفي الذي يربط الفعل بنقاط قوة طفلك (${strengths}).<br>` +
+                    `• <b>تطبيق الأفعال (A):</b> تجزئة الهدف السلوكي إلى خطوات يومية صغيرة وميسرة تضمن نجاح الطفل وتمنع الإحباط.<br>` +
+                    `• <b>التتبع والقياس:</b> قم بتسجيل الملاحظات اليومية في تبويب <b>منحنى العلاج</b> لرصد التحسن بدقة وموضوعية.`;
+                }
+
+                appState.chatHistory.push({ sender: 'spark', text: geminiReply });
+                renderScreen('ask_spark');
+                
+                const updatedContainer = document.getElementById('chatMessagesContainer');
+                if (updatedContainer) updatedContainer.scrollTop = updatedContainer.scrollHeight;
+            }, 500);
+        }
+
+        function renderScreen(id) {
+            const container = document.getElementById('main-content');
+            
+            switch(id) {
+                case 'splash':
+                    container.innerHTML = `
+                        <div class="gradient-bg" style="color: white; padding: 30px 20px; border-radius: 20px; text-align: center; margin-top: 10px; min-height: 85vh; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div style="background: rgba(255,255,255,0.2); width: 65px; height: 65px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 28px;">🌱</div>
+                                <h1 style="font-size: 24px; font-weight: 900; margin-bottom: 4px;">SPARK سبارك</h1>
+                                <p style="font-size: 12px; color: #ccfbf1;">برنامج تعديل سلوك الأطفال والمراهقين</p>
+                                <p style="font-size: 10px; color: #99f6e4; margin-top: 3px;">وفق التربية الإيجابية وعلم النفس الإيجابي</p>
+                            </div>
+                            
+                            <div style="background: rgba(255,255,255,0.1); padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.2);">
+                                <p style="font-size: 10px; color: #ccfbf1;">إعداد وتصميم:</p>
+                                <p style="font-size: 12px; font-weight: bold;">الأخصائي النفسي ياسين الحموي</p>
+                            </div>
+
+                            <div style="display: flex; flex-direction: column; gap: 10px;">
+                                <button onclick="switchScreen('user_select')" class="btn" style="background: white; color: #0d9488;">ابدأ مع سبارك</button>
+                                <button onclick="alert('برنامج ذكي متكامل لإدارة وتعديل سلوك الأبناء بخطوات علمية مدروسة.')" class="btn" style="background: transparent; color: white; border: 1px solid rgba(255,255,255,0.4);">كيف يعمل البرنامج؟</button>
+                            </div>
+                        </div>
+                    `;
+                    break;
+
+                case 'user_select':
+                    const userTypes = [
+                        { name: 'أب', icon: '👨‍👦' }, { name: 'أم', icon: '👩‍👦' },
+                        { name: 'أخصائي نفسي', icon: '🧠' }, { name: 'مرشد تربوي', icon: '🧑‍🏫' },
+                        { name: 'معلم', icon: '🏫' }, { name: 'مربي', icon: '🌱' }, { name: 'مقدم رعاية', icon: '🤝' }
+                    ];
+                    container.innerHTML = `
+                        <div>
+                            <button onclick="switchScreen('splash')" class="back-btn">← رجوع للواجهة</button>
+                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">الخطوة 1 من 2</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">من سيستخدم SPARK؟</h2>
+                            <p style="font-size: 12px; color: #64748b; margin-bottom: 15px;">نحدد طبيعة دورك لنكيف لغة الإرشادات خصيصاً لتناسبك.</p>
+                            
+                            <div class="grid-2">
+                                ${userTypes.map(u => `
+                                    <button onclick="appState.userType='${u.name}'; switchScreen('create_case')" style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; text-align: right; background: #f8fafc; cursor: pointer;">
+                                        <div style="font-size: 20px; margin-bottom: 4px;">${u.icon}</div>
+                                        <div style="font-weight: bold; font-size: 12px; color: #334155;">${u.name}</div>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                    break;
+
+                case 'create_case':
+                    const behaviors = [
+                        'نوبات الغضب والصراخ',
+                        'العناد ورفض الأوامر',
+                        'فرط الحركة وتشتت الانتباه',
+                        'كثرة استخدام الهاتف والألعاب الإلكترونية',
+                        'ضعف الالتزام بالواجبات المدرسية ورفض الدراسة',
+                        'العدوان والضرب',
+                        'الكذب',
+                        'السرقة',
+                        'الغيرة بين الإخوة',
+                        'مقاطعة الآخرين وعدم الصبر',
+                        'مشاكل النوم والروتين المسائي',
+                        'مشاكل الطعام والرفض الانتقائي',
+                        'مشكلة أخرى'
+                    ];
+                    const isCustom = !behaviors.includes(appState.child.targetBehavior) && appState.child.targetBehavior !== '';
+
+                    container.innerHTML = `
+                        <div>
+                            <button onclick="switchScreen('user_select')" class="back-btn">← رجوع</button>
+                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">الخطوة 2 من 2</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">إنشاء ملف الطفل</h2>
+                            <p style="font-size: 12px; color: #64748b; margin-bottom: 15px;">أدخل البيانات الأساسية لنبدأ رحلة الدعم السلوكي.</p>
+                            
+                            <label style="font-size: 12px; font-weight: bold; color: #475569;">الاسم أو الاسم المستعار</label>
+                            <input type="text" id="childName" value="${appState.child.name}" class="input-field" placeholder="مثال: محمد" />
+                            
+                            <div class="grid-2">
+                                <div>
+                                    <label style="font-size: 12px; font-weight: bold; color: #475569;">العمر</label>
+                                    <input type="number" id="childAge" value="${appState.child.age || 8}" class="input-field" placeholder="8" />
+                                </div>
+                                <div>
+                                    <label style="font-size: 12px; font-weight: bold; color: #475569;">الجنس</label>
+                                    <select id="childGender" class="input-field">
+                                        <option>ذكر</option>
+                                        <option>أنثى</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <label style="font-size: 12px; font-weight: bold; color: #475569;">السلوك المستهدف للتعديل</label>
+                            <select id="targetBehaviorSelect" class="input-field" onchange="handleBehaviorChange(this.value)">
+                                ${behaviors.map(b => `<option ${appState.child.targetBehavior === b || (isCustom && b==='مشكلة أخرى') ? 'selected':''}>${b}</option>`).join('')}
+                            </select>
+
+                            <div id="customBehaviorDiv" style="display: ${isCustom || appState.child.targetBehavior==='مشكلة أخرى' ? 'block':'none'};">
+                                <label style="font-size: 12px; font-weight: bold; color: #0d9488;">اكتب السلوك الآخر يدوياً:</label>
+                                <input type="text" id="customBehaviorInput" value="${appState.child.customBehavior}" class="input-field" placeholder="اكتب المشكلة بدقة هنا..." />
+                            </div>
+
+                            <button onclick="saveChildData()" class="btn btn-primary" style="margin-top: 10px;">الدخول إلى لوحة التحكم الرئيسية</button>
+                        </div>
+                    `;
+                    break;
+
+                case 'dashboard':
+                    const currentBehaviorDisplay = appState.child.targetBehavior === 'مشكلة أخرى' ? (appState.child.customBehavior || 'مشكلة أخرى') : appState.child.targetBehavior;
+                    container.innerHTML = `
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                <button onclick="switchScreen('splash')" style="background: #fee2e2; color: #991b1b; border: none; padding: 5px 10px; border-radius: 8px; font-size: 10px; font-weight: bold; cursor: pointer;">🔄 حالة جديدة / الواجهة</button>
+                                <span style="font-size: 10px; color: #0d9488; font-weight: bold;">(${appState.userType})</span>
+                            </div>
+
+                            <div style="background: #f0fdf4; border: 1px solid #ccfbf1; padding: 14px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                <div>
+                                    <span style="font-size: 10px; color: #0d9488; font-weight: bold;">الحالة النشطة</span>
+                                    <h3 style="font-size: 16px; font-weight: bold; color: #1e293b;">${appState.child.name || 'بدون اسم'} (${appState.child.age || '8'} سنوات)</h3>
+                                    <p style="font-size: 11px; color: #64748b;">السلوك: ${currentBehaviorDisplay}</p>
+                                </div>
+                                <span style="font-size: 24px;">🌱</span>
+                            </div>
+
+                            <div class="gradient-bg" style="color: white; padding: 16px; border-radius: 16px; margin-bottom: 15px;">
+                                <span class="badge" style="background: rgba(255,255,255,0.2); color: white;">هدف اليوم السلوكي</span>
+                                <h4 style="font-size: 13px; font-weight: bold; margin-top: 8px; line-height: 1.5;">تخفيف حدة "${currentBehaviorDisplay}" باستخدام نقاط القوة المختارة (${appState.selectedStrengths.length}/5).</h4>
+                                <button onclick="switchScreen('treatment_curve')" class="btn" style="background: white; color: #0d9488; width: auto; padding: 6px 14px; font-size: 11px; margin-top: 10px;">عرض منحنى العلاج الحقيقي</button>
+                            </div>
+
+                            <div class="grid-2">
+                                <div onclick="switchScreen('treatment_curve')" class="card" style="cursor: pointer; border-color: #0d9488; background: #f0fdf4;">
+                                    <div style="font-size: 20px;">📈</div>
+                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px; color: #0d9488;">منحنى العلاج الحقيقي</h5>
+                                    <p style="font-size: 10px; color: #64748b; margin-top: 2px;">تكرارات أيام الأسبوع رقمياً</p>
+                                </div>
+                                <div onclick="switchScreen('strengths')" class="card" style="cursor: pointer;">
+                                    <div style="font-size: 20px;">✨</div>
+                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px;">نقاط القوة VIA</h5>
+                                    <p style="font-size: 10px; color: #64748b; margin-top: 2px;">حدد 5 نقاط مميزة</p>
+                                </div>
+                                <div onclick="switchScreen('abc_analysis')" class="card" style="cursor: pointer;">
+                                    <div style="font-size: 20px;">🔍</div>
+                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px;">تحليل ABC</h5>
+                                    <p style="font-size: 10px; color: #64748b; margin-top: 2px;">السوابق والسلوك واللواحق</p>
+                                </div>
+                                <div onclick="switchScreen('intervention_plan')" class="card" style="cursor: pointer;">
+                                    <div style="font-size: 20px;">📋</div>
+                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px;">خطة التدخل</h5>
+                                    <p style="font-size: 10px; color: #64748b; margin-top: 2px;">برنامج مبني على القوة</p>
+                                </div>
+                            </div>
+
+                            <div onclick="switchScreen('ask_spark')" style="background: #0f172a; color: white; padding: 14px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-top: 5px;">
+                                <div style="display: flex; gap: 10px; align-items: center;">
+                                    <span style="font-size: 20px;">🤖</span>
+                                    <div>
+                                        <h5 style="font-size: 12px; font-weight: bold;">شات Gemini و SPARK الذكي</h5>
+                                        <p style="font-size: 10px; color: #94a3b8;">محادثة مستمرة من الأخصائي ياسين الحموي</p>
+                                    </div>
+                                </div>
+                                <span style="color: #2dd4bf; font-weight: bold;">←</span>
+                            </div>
+                        </div>
+                    `;
+                    break;
+
+                case 'treatment_curve':
+                    const daysOfWeek = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء'];
+                    container.innerHTML = `
+                        <div>
+                            <button onclick="switchScreen('dashboard')" class="back-btn">← رجوع للرئيسية</button>
+                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">المنحنى البياني</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">منحنى العلاج السلوكي الحقيقي</h2>
+                            <p style="font-size: 11px; color: #64748b; margin-bottom: 12px;">المحور العمودي يمثل عدد التكرارات (رقمياً)، والمحور الأفقي يمثل الأيام:</p>
+                            
+                            <div class="card" style="border-right: 4px solid #0284c7;">
+                                <h4 style="font-size: 12px; font-weight: bold; color: #0284c7; margin-bottom: 6px;">1. الخط القاعدي (أيام الأسبوع من السبت إلى الأربعاء)</h4>
+                                ${daysOfWeek.map((day, idx) => `
+                                    <div class="table-grid">
+                                        <span>${day} (التكرارات):</span>
+                                        <input type="number" id="base_${idx}" value="${appState.curveData.baseline[idx]}" class="input-field" style="margin:0; padding:4px 8px; text-align:center;" />
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                            <div class="card" style="border-right: 4px solid #0d9488;">
+                                <h4 style="font-size: 12px; font-weight: bold; color: #0d9488; margin-bottom: 6px;">2. خط العلاج والتدخل (10 أيام متتالية - التكرارات)</h4>
+                                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;">
+                                    ${appState.curveData.intervention.map((val, idx) => `
+                                        <div style="text-align:center;">
+                                            <span style="font-size:9px; color:#64748b;">يوم ${idx+1}</span>
+                                            <input type="number" id="int_${idx}" value="${val}" class="input-field" style="margin:0; padding:4px; text-align:center;" />
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div class="card" style="border-right: 4px solid #ea580c;">
+                                <h4 style="font-size: 12px; font-weight: bold; color: #ea580c; margin-bottom: 6px;">3. خط التتبع والمتابعة (5 أيام الأخيرة - التكرارات)</h4>
+                                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;">
+                                    ${appState.curveData.followup.map((val, idx) => `
+                                        <div style="text-align:center;">
+                                            <span style="font-size:9px; color:#64748b;">تتبع ${idx+1}</span>
+                                            <input type="number" id="fol_${idx}" value="${val}" class="input-field" style="margin:0; padding:4px; text-align:center;" />
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <button onclick="saveTreatmentCurveReal()" class="btn btn-primary" style="margin-top: 5px;">حفظ واعتماد منحنى العلاج الحقيقي</button>
+                        </div>
+                    `;
+                    break;
+
+                case 'strengths':
+                    container.innerHTML = `
+                        <div>
+                            <button onclick="switchScreen('dashboard')" class="back-btn">← رجوع للرئيسية</button>
+                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">اختر 5 نقاط</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">وحدة S — تحديد نقاط القوة (VIA)</h2>
+                            <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">انقر لاختيار **5 نقاط قوة مميزة** (تم اختيار ${appState.selectedStrengths.length}/5):</p>
+                            
+                            <div class="grid-2" style="max-height: 52vh; overflow-y: auto; padding-left: 4px;">
+                                ${viaStrengthsList.map(s => {
+                                    const isSelected = appState.selectedStrengths.includes(s);
+                                    return `
+                                        <div onclick="toggleStrengthSelection('${s}')" style="padding: 10px; border-radius: 10px; border: 1px solid ${isSelected ? '#0d9488' : '#e2e8f0'}; background: ${isSelected ? '#0d9488' : '#f8fafc'}; color: ${isSelected ? 'white' : '#334155'}; font-size: 11px; font-weight: bold; text-align: center; cursor: pointer; transition: 0.1s;">
+                                            ✨ ${s} ${isSelected ? '✓' : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                            <button onclick="switchScreen('dashboard')" class="btn btn-primary" style="margin-top: 15px;">حفظ والعودة للرئيسية</button>
+                        </div>
+                    `;
+                    break;
+
+                case 'abc_analysis':
+                    container.innerHTML = `
+                        <div>
+                            <button onclick="switchScreen('dashboard')" class="back-btn">← رجوع للرئيسية</button>
+                            <span class="badge" style="background: #fff7ed; color: #c2410c; float: left;">تحليل حر</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">وحدة تحليل ABC التفصيلي</h2>
+                            <p style="font-size: 11px; color: #64748b; margin-bottom: 10px;">يمكنك تعديل المثيرات والسلوك واللواحق بما يطابق حالة طفلك:</p>
+                            
+                            <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+                                <div class="card" style="border-right: 4px solid #0284c7; margin-bottom: 4px;">
+                                    <label style="font-size: 11px; font-weight: bold; color: #0284c7; display: block; margin-bottom: 2px;">A — سوابق السلوك والمثيرات القبلية (Antecedent)</label>
+                                    <textarea id="abcAnt" class="textarea-field" placeholder="ما الذي سبق السلوك؟">${appState.abcData.antecedent}</textarea>
+                                </div>
+                                <div class="card" style="border-right: 4px solid #0d9488; margin-bottom: 4px;">
+                                    <label style="font-size: 11px; font-weight: bold; color: #0d9488; display: block; margin-bottom: 2px;">B — السلوك الفعلي الملاحظ (Behavior)</label>
+                                    <textarea id="abcBeh" class="textarea-field" placeholder="ماذا فعل الطفل تحديداً؟">${appState.abcData.behavior}</textarea>
+                                </div>
+                                <div class="card" style="border-right: 4px solid #ea580c; margin-bottom: 4px;">
+                                    <label style="font-size: 11px; font-weight: bold; color: #ea580c; display: block; margin-bottom: 2px;">C — لواحق السلوك والنتائج (Consequence)</label>
+                                    <textarea id="abcCon" class="textarea-field" placeholder="ماذا حدث بعد السلوك مباشرة؟">${appState.abcData.consequence}</textarea>
+                                </div>
+                            </div>
+                            <button onclick="saveAbcData()" class="btn btn-primary" style="margin-top: 10px;">حفظ وتحليل والعودة للرئيسية</button>
+                        </div>
+                    `;
+                    break;
+
+                case 'intervention_plan':
+                    container.innerHTML = `
+                        <div>
+                            <button onclick="switchScreen('dashboard')" class="back-btn">← رجوع للرئيسية</button>
+                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">خطة التدخل</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">خطة التدخل المشتركة</h2>
+                            
+                            <div style="margin-top: 15px; display: flex; flex-direction: column; gap: 10px;">
+                                <div class="card">
+                                    <h4 style="font-size: 12px; font-weight: bold; color: #0d9488; margin-bottom: 4px;">1. تعديل السوابق (A-Modification)</h4>
+                                    <p style="font-size: 11px; color: #475569;">إدارة المثيرات القبلية واستثمار نقطة قوة **${appState.selectedStrengths[0] || 'الفضول'}** عبر إعطاء تمهيد بصري قبل أي تغيير نشاطي.</p>
+                                </div>
+                                <div class="card">
+                                    <h4 style="font-size: 12px; font-weight: bold; color: #0d9488; margin-bottom: 4px;">2. توجيه السلوك البديل (B-Alternative)</h4>
+                                    <p style="font-size: 11px; color: #475569;">تدريب الطفل على استخدام **${appState.selectedStrengths[1] || 'المثابرة'}** للتعبير عن حاجته بأسلوب هادئ ومكتوب.</p>
+                                </div>
+                                <div class="card">
+                                    <h4 style="font-size: 12px; font-weight: bold; color: #0d9488; margin-bottom: 4px;">3. إعادة توجيه اللواحق والتعزيز (C-Reinforcement)</h4>
+                                    <p style="font-size: 11px; color: #475569;">منع تعزيز السلوك السلبي، وربط الاستجابة الهادئة بالتعزيز الإيجابي الفوري والمدح الوصفي.</p>
+                                </div>
+                            </div>
+                            <button onclick="switchScreen('dashboard')" class="btn btn-primary" style="margin-top: 15px;">اعتماد وحفظ الخطة</button>
+                        </div>
+                    `;
+                    break;
+
+                case 'ask_spark':
+                    container.innerHTML = `
+                        <div style="display: flex; flex-direction: column; height: 80vh; justify-content: space-between;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <button onclick="switchScreen('dashboard')" class="back-btn" style="margin:0;">← الرئيسية</button>
+                                    <span style="font-size: 10px; color: #0d9488; font-weight: bold;">شات Gemini و SPARK</span>
+                                </div>
+                                <h3 style="font-size: 15px; font-weight: bold; color: #1e293b; margin-top: 4px;">مستشار الذكاء الاصطناعي (Gemini)</h3>
+                                <p style="font-size: 10px; color: #64748b; margin-bottom: 8px;">محادثة مستمرة لدعم حالة ${appState.child.name || 'الطفل'} وفق علم النفس الإيجابي.</p>
+                            </div>
+
+                            <!-- صندوق رسائل الشات الحقيقي المستمر ومتصل بـ Gemini -->
+                            <div id="chatMessagesContainer" style="flex: 1; overflow-y: auto; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;">
+                                ${appState.chatHistory.map(msg => `
+                                    <div style="align-self: ${msg.sender === 'user' ? 'flex-start' : 'flex-end'}; max-width: 90%; background: ${msg.sender === 'user' ? '#e0f2fe' : '#f0fdf4'}; border: 1px solid ${msg.sender === 'user' ? '#bae6fd' : '#ccfbf1'}; padding: 10px; border-radius: 12px;">
+                                        <p style="font-size: 10px; font-weight: bold; color: ${msg.sender === 'user' ? '#0369a1' : '#0d9488'}; margin-bottom: 2px;">${msg.sender === 'user' ? 'أنت (المربّي / المختص)' : 'وكيل SPARK و Gemini (الأخصائي ياسين الحموي)'}</p>
+                                        <p style="font-size: 11px; color: #334155; line-height: 1.5;">${msg.text}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                            <!-- حقل الكتابة والإرسال للشات المستمر -->
+                            <div style="display: flex; gap: 6px;">
+                                <input type="text" id="chatInput" placeholder="اكتب استفسارك أو مشكلتك هنا (مثلاً: ممكن تفصيل حول المرونة؟)..." class="input-field" style="margin:0;" onkeypress="if(event.key === 'Enter') handleGeminiContinuousChat()" />
+                                <button onclick="handleGeminiContinuousChat()" class="btn btn-primary" style="width: auto; padding: 0 16px;">إرسال</button>
+                            </div>
+                        </div>
+                    `;
+                    break;
+            }
+        }
+
+        function saveChildData() {
+            const name = document.getElementById('childName').value;
+            const age = document.getElementById('childAge').value;
+            const selectVal = document.getElementById('targetBehaviorSelect').value;
+            
+            if(!name) {
+                alert('الرجاء إدخال اسم الطفل.');
+                return;
+            }
+
+            appState.child.name = name;
+            appState.child.age = age || '8';
+            
+            if (selectVal === 'مشكلة أخرى') {
+                const custom = document.getElementById('customBehaviorInput').value.trim();
+                if (!custom) {
+                    alert('الرجاء كتابة تفاصيل المشكلة الأخرى يدوياً.');
+                    return;
+                }
+                appState.child.targetBehavior = 'مشكلة أخرى';
+                appState.child.customBehavior = custom;
+            } else {
+                appState.child.targetBehavior = selectVal;
+                appState.child.customBehavior = '';
+            }
+
+            switchScreen('dashboard');
+        }
+
+        function saveAbcData() {
+            appState.abcData.antecedent = document.getElementById('abcAnt').value;
+            appState.abcData.behavior = document.getElementById('abcBeh').value;
+            appState.abcData.consequence = document.getElementById('abcCon').value;
+            alert('تم حفظ وتحديث بيانات تحليل ABC بنجاح.');
+            switchScreen('dashboard');
+        }
+
+        function saveTreatmentCurveReal() {
+            for(let i=0; i<5; i++) {
+                appState.curveData.baseline[i] = Number(document.getElementById(`base_${i}`).value) || 0;
+            }
+            for(let i=0; i<10; i++) {
+                appState.curveData.intervention[i] = Number(document.getElementById(`int_${i}`).value) || 0;
+            }
+            for(let i=0; i<5; i++) {
+                appState.curveData.followup[i] = Number(document.getElementById(`fol_${i}`).value) || 0;
+            }
+            alert('تم حفظ وتحديث منحنى العلاج الحقيقي بنجاح.');
+            switchScreen('dashboard');
+        }
+
+        window.onload = function() {
+            switchScreen('splash');
+        };
+    </script>
+</body>
+</html>

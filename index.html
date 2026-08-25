@@ -1,9 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SPARK سبارك - برنامج تعديل السلوك</title>
+    <!-- إضافة أيقونة التطبيق الرسمية لتظهر على شاشة الهاتف -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌱</text></svg>">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
@@ -14,7 +16,6 @@
         .btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.2s; text-align: center; }
         .btn-primary { background-color: #0d9488; color: white; }
         .btn-primary:hover { background-color: #0f766e; }
-        .btn-light { background-color: #f0fdf4; color: #0d9488; border: 1px solid #ccfbf1; }
         .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
         .input-field { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; margin-top: 5px; margin-bottom: 12px; outline: none; }
         .textarea-field { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 12px; margin-top: 5px; margin-bottom: 10px; outline: none; resize: vertical; min-height: 60px; }
@@ -119,14 +120,12 @@
             }
         }
 
-        // محرك ذكي موسع يضمن الإجابة الشاملة والمستمرة على أي سؤال (بما فيها المرونة وباقي المواضيع)
         function handleGeminiContinuousChat() {
             const input = document.getElementById('chatInput');
             const userMsg = input.value.trim();
 
             if (!userMsg) return;
 
-            // إضافة رسالة المستخدم للسجل
             appState.chatHistory.push({ sender: 'user', text: userMsg });
             input.value = '';
             renderScreen('ask_spark');
@@ -134,7 +133,6 @@
             const chatContainer = document.getElementById('chatMessagesContainer');
             if (chatContainer) chatContainer.scrollTop = chatContainer.scrollHeight;
 
-            // محاكاة معالجة دقيقة وموسعة كنموذج Gemini
             setTimeout(() => {
                 const query = userMsg.toLowerCase();
                 const childName = appState.child.name || 'الطفل';
@@ -157,7 +155,6 @@
                     `• <b>التنفيس الآمن:</b> امنحه مساحة آمنة للتعبير عن مشاعره دون إلحاق الأذى بالآخرين أو الممتلكات.<br>` +
                     `• <b>تفعيل الحوار لاحقاً:</b> ناقش معه السلوك البديل (مثل استخدام الكلمات بدل الصراخ) بعد أن يهدأ تماماً وتستقر انفعالاته.`;
                 } else {
-                    // استجابة عامة موسعة تضمن تغطية أي سؤال آخر بشكل احترافي
                     geminiReply = `تحليل Gemini المفصل لاستفسارك بشأن حالة <b>${childName}</b> حول <b>"${userMsg}"</b>:<br><br>` +
                     `<b>1. المنظور الإيجابي الشامل:</b> في برنامج SPARK للأخصائي ياسين الحموي، نتعامل مع هذا التحدي باعتباره فرصة ذهبية لبناء مهارة سلوكية واجتماعية جديدة.<br>` +
                     `<b>2. خطوات التدخل الموصى بها:</b><br>` +
@@ -473,14 +470,13 @@
                         <div style="display: flex; flex-direction: column; height: 80vh; justify-content: space-between;">
                             <div>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                    <button onclick="switchScreen('dashboard')" class="back-btn" style="margin:0;">← الرئيسية</button>
+                                    <button onclick="switchScreen('dashboard')" class="ask-back-btn back-btn" style="margin:0;">← الرئيسية</button>
                                     <span style="font-size: 10px; color: #0d9488; font-weight: bold;">شات Gemini و SPARK</span>
                                 </div>
                                 <h3 style="font-size: 15px; font-weight: bold; color: #1e293b; margin-top: 4px;">مستشار الذكاء الاصطناعي (Gemini)</h3>
                                 <p style="font-size: 10px; color: #64748b; margin-bottom: 8px;">محادثة مستمرة لدعم حالة ${appState.child.name || 'الطفل'} وفق علم النفس الإيجابي.</p>
                             </div>
 
-                            <!-- صندوق رسائل الشات الحقيقي المستمر ومتصل بـ Gemini -->
                             <div id="chatMessagesContainer" style="flex: 1; overflow-y: auto; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;">
                                 ${appState.chatHistory.map(msg => `
                                     <div style="align-self: ${msg.sender === 'user' ? 'flex-start' : 'flex-end'}; max-width: 90%; background: ${msg.sender === 'user' ? '#e0f2fe' : '#f0fdf4'}; border: 1px solid ${msg.sender === 'user' ? '#bae6fd' : '#ccfbf1'}; padding: 10px; border-radius: 12px;">
@@ -490,7 +486,6 @@
                                 `).join('')}
                             </div>
 
-                            <!-- حقل الكتابة والإرسال للشات المستمر -->
                             <div style="display: flex; gap: 6px;">
                                 <input type="text" id="chatInput" placeholder="اكتب استفسارك أو مشكلتك هنا (مثلاً: ممكن تفصيل حول المرونة؟)..." class="input-field" style="margin:0;" onkeypress="if(event.key === 'Enter') handleGeminiContinuousChat()" />
                                 <button onclick="handleGeminiContinuousChat()" class="btn btn-primary" style="width: auto; padding: 0 16px;">إرسال</button>
@@ -546,7 +541,7 @@
                 appState.curveData.intervention[i] = Number(document.getElementById(`int_${i}`).value) || 0;
             }
             for(let i=0; i<5; i++) {
-                appState.curveData.followup[i] = Number(document.getElementById(`fol_${i}`).value) || 0;
+                appState.curveData.followup[i] = Number(document.غed_i}`.value) || 0;
             }
             alert('تم حفظ وتحديث منحنى العلاج الحقيقي بنجاح.');
             switchScreen('dashboard');

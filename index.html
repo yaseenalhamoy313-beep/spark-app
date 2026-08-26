@@ -3,10 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SPARK سبارك - برنامج تعديل السلوك</title>
-    <!-- إضافة أيقونة التطبيق الرسمية لتظهر على شاشة الهاتف -->
+    <title>SPARK سبارك - برنامج تعديل السلوك الشامل</title>
+    <!-- إضافة أيقونة التطبيق -->
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌱</text></svg>">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <!-- مكتبة Chart.js للرسم البياني -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
         body { background-color: #f1f5f9; color: #1e293b; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
@@ -20,8 +22,8 @@
         .input-field { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; margin-top: 5px; margin-bottom: 12px; outline: none; }
         .textarea-field { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 12px; margin-top: 5px; margin-bottom: 10px; outline: none; resize: vertical; min-height: 60px; }
         .input-field:focus, .textarea-field:focus { border-color: #0d9488; }
-        .bottom-nav { position: absolute; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 10px 0; z-index: 100; box-shadow: 0 -4px 10px rgba(0,0,0,0.05); }
-        .nav-item { background: none; border: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; color: #64748b; font-size: 11px; font-weight: 600; }
+        .bottom-nav { position: absolute; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 8px 0; z-index: 100; box-shadow: 0 -4px 10px rgba(0,0,0,0.05); overflow-x: auto; }
+        .nav-item { background: none; border: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; color: #64748b; font-size: 10px; font-weight: 600; white-space: nowrap; padding: 0 4px; }
         .nav-item.active { color: #0d9488; }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; }
@@ -37,16 +39,19 @@
         <!-- شريط التنقل السفلي -->
         <nav id="bottom-nav" class="bottom-nav" style="display: none;">
             <button onclick="switchScreen('dashboard')" class="nav-item active" id="nav-home">
-                <span style="font-size: 18px;">🏠</span>الرئيسية
+                <span style="font-size: 16px;">🏠</span>الرئيسية
             </button>
             <button onclick="switchScreen('treatment_curve')" class="nav-item">
-                <span style="font-size: 18px;">📈</span>منحنى العلاج
+                <span style="font-size: 16px;">📈</span>المنحنى
+            </button>
+            <button onclick="switchScreen('spark_index')" class="nav-item">
+                <span style="font-size: 16px;">🌟</span>مؤشر SPARK
             </button>
             <button onclick="switchScreen('strengths')" class="nav-item">
-                <span style="font-size: 18px;">✨</span>نقاط القوة
+                <span style="font-size: 16px;">✨</span>نقاط القوة
             </button>
             <button onclick="switchScreen('ask_spark')" class="nav-item">
-                <span style="font-size: 18px;">🤖</span>اسأل سبارك
+                <span style="font-size: 16px;">🤖</span>اسأل سبارك
             </button>
         </nav>
     </div>
@@ -55,6 +60,7 @@
         let appState = {
             currentScreen: 'splash',
             userType: 'أب',
+            apiKey: '',
             child: { name: 'محمد', age: '8', targetBehavior: 'نوبات الغضب والصراخ', customBehavior: '' },
             selectedStrengths: ['الإبداع', 'المثابرة', 'الفضول'],
             abcData: {
@@ -67,13 +73,30 @@
                 intervention: [6, 5, 4, 4, 3, 3, 2, 2, 1, 1],
                 followup: [1, 0, 1, 0, 0]
             },
+            sparkIndex: {
+                s: 'استثمار نقاط القوة (الإبداع والمثابرة) في حل المشكلات اليومية وتحويل التحديات إلى فرص.',
+                p: 'تمارين الامتنان اليومي، والتنفس العميق لمدة 3 دقائق صباحاً، واستخدام لوحة المشاعر الإيجابية.',
+                a: 'وضع جدول تنظيمي يومي، واستخدام مهارات التحكم في الاندفاع عبر تقنية التوقف والتفكير قبل رد الفعل.',
+                r: 'الارتداد الإيجابي بعد الخطأ، تمرين إعادة صياغة الأخطاء، واللجوء للحديث الذاتي الداعم.',
+                k: 'مراعاة الخصائص النمائية (مرحلة الطفولة المتوسطة)، تعزيز النمو المعرفي بالاستكشاف، والدعم العاطفي والاجتماعي.'
+            },
             chatHistory: [
                 {
                     sender: 'spark',
-                    text: 'مرحباً بك. بصفتي مستشار الذكاء الاصطناعي (Gemini) ووكيل SPARK المعتمد (إعداد الأخصائي النفسي ياسين الحموي)، أنا جاهز لتحليل أي استفسار ومناقشته معك بشكل موسع ومستمر وفق علم النفس الإيجابي. تفضل بطرح سؤالك أو موضوعك لنبدأ.'
+                    text: 'مرحباً بك. بصفتي مستشار الذكاء الاصطناعي (Gemini) ووكيل SPARK المعتمد (إعداد الأخصائي النفسي ياسين الحموي)، أنا جاهز لتحليل استفسارك عبر ربط المساعد المباشر. تفضل بطرح سؤالك أو أدخل مفتاح Gemini API الخاص بك من إعدادات الشات.'
                 }
             ]
         };
+
+        // استرجاع البيانات المحفوظة مسبقاً إن وجدت
+        const savedState = localStorage.getItem('spark_app_state');
+        if (savedState) {
+            try { appState = JSON.parse(savedState); } catch(e) { console.error(e); }
+        }
+
+        function saveStateToLocal() {
+            localStorage.setItem('spark_app_state', JSON.stringify(appState));
+        }
 
         const viaStrengthsList = [
             'الإبداع', 'الفضول', 'الحكم والتفكير النقدي', 'حب التعلم', 'المنظور والحكمة',
@@ -93,6 +116,7 @@
                 }
                 appState.selectedStrengths.push(strengthName);
             }
+            saveStateToLocal();
             renderScreen('strengths');
         }
 
@@ -120,55 +144,75 @@
             }
         }
 
-        function handleGeminiContinuousChat() {
+        // دالة التواصل الفعلي مع Gemini API أو الرد التحليلي الموسع
+        async function handleGeminiContinuousChat() {
             const input = document.getElementById('chatInput');
             const userMsg = input.value.trim();
-
             if (!userMsg) return;
 
             appState.chatHistory.push({ sender: 'user', text: userMsg });
             input.value = '';
             renderScreen('ask_spark');
+            saveStateToLocal();
 
             const chatContainer = document.getElementById('chatMessagesContainer');
             if (chatContainer) chatContainer.scrollTop = chatContainer.scrollHeight;
 
-            setTimeout(() => {
-                const query = userMsg.toLowerCase();
+            let geminiReply = '';
+            const apiKey = appState.apiKey.trim();
+
+            if (apiKey) {
+                // الاتصال المباشر بـ Gemini API
+                try {
+                    const response = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+                    const promptText = `أنت مساعد نفسي ذكي ومستشار معتمد لبرنامج تعديل السلوك SPARK (إعداد الأخصائي ياسين الحموي). أجب بشكل علمي موسع ومفصل وفق علم النفس الإيجابي عن الحالة المتاحة للطفل ${appState.child.name} (عمر ${appState.child.age} سنوات) والذي يعاني من مشكلة "${appState.child.targetBehavior}". سؤال المربي: ${userMsg}`;
+                    
+                    const res = await fetch(response, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+                    });
+                    const data = await res.json();
+                    if(data.candidates && data.candidates[0].content.parts[0].text) {
+                        geminiReply = data.candidates[0].content.parts[0].text.replace(/\n/g, '<br>');
+                    } else {
+                        geminiReply = 'عذراً، حدث خطأ في استجابة مفتاح API. يرجى التحقق من المفتاح المدخل.';
+                    }
+                } catch (err) {
+                    geminiReply = 'تعذر الاتصال بخوادم Gemini مباشرة. يرجى التحقق من اتصال الإنترنت ومفتاح الـ API.';
+                }
+            } else {
+                // تحليل موسع افتراضي ذكي في حال عدم ادخال مفتاح API
                 const childName = appState.child.name || 'الطفل';
                 const childAge = appState.child.age || '8';
-                const strengths = appState.selectedStrengths.length > 0 ? appState.selectedStrengths.join('، ') : 'المثابرة، الفضول، الإبداع';
-                let geminiReply = '';
-
-                if (query.includes('مرونة') || query.includes('مرونه') || query.includes('تكيّف') || query.includes('ضغوط')) {
-                    geminiReply = `تحليل Gemini الموسع حول <b>"المرونة النفسية (Resilience - R)"</b> لحالة <b>${childName}</b> (عمر ${childAge} سنوات):<br><br>` +
-                    `<b>1. المفهوم العلاجي:</b> المرونة النفسية ليست تجنب الإحباط، بل هي قدرة الطفل على الارتداد الإيجابي بعد مواجهة الضغوط أو الأخطاء.<br>` +
-                    `<b>2. تطبيقات عملية وفق برنامج SPARK:</b><br>` +
-                    `• <b>تمرين التوقف والتنفس:</b> عند حدوث إحباط، درّب طفلك على أخذ 3 أنفاس عميقة لخفض استثارة الجهاز العصبي.<br>` +
-                    `• <b>إعادة صياغة الأخطاء:</b> ساعده على رؤية الخطأ كفرصة للتعلم وليس دليلاً على الفشل ("كل خطأ يجعل دماغنا ينمو أكثر").<br>` +
-                    `• <b>ربط المرونة بنقاط القوة:</b> استثمر نقطة قوة <b>${appState.selectedStrengths[0] || 'المثابرة'}</b> لتشجيعه على المحاولة مرة أخرى بثقة وثبات.`;
-                } else if (query.includes('صراخ') || query.includes('غضب') || query.includes('عناد') || query.includes('عصبي')) {
-                    geminiReply = `تحليل Gemini الموسع للتعامل مع نوبات الغضب والصراخ لدى <b>${childName}</b>:<br><br>` +
-                    `<b>1. الفهم الوظيفي:</b> الغضب غالبًا صرخة غير لافظة للتعبير عن عجز مؤقت أو رغبة في الاستقلالية.<br>` +
-                    `<b>2. استراتيجيات التربية الإيجابية:</b><br>` +
-                    `• <b>الثبات العاطفي:</b> حافظ على نبرة صوت هادئة ومنخفضة، لأن هدوء المربي ينقل العدوى العصبية الإيجابية للطفل.<br>` +
-                    `• <b>التنفيس الآمن:</b> امنحه مساحة آمنة للتعبير عن مشاعره دون إلحاق الأذى بالآخرين أو الممتلكات.<br>` +
-                    `• <b>تفعيل الحوار لاحقاً:</b> ناقش معه السلوك البديل (مثل استخدام الكلمات بدل الصراخ) بعد أن يهدأ تماماً وتستقر انفعالاته.`;
-                } else {
-                    geminiReply = `تحليل Gemini المفصل لاستفسارك بشأن حالة <b>${childName}</b> حول <b>"${userMsg}"</b>:<br><br>` +
-                    `<b>1. المنظور الإيجابي الشامل:</b> في برنامج SPARK للأخصائي ياسين الحموي، نتعامل مع هذا التحدي باعتباره فرصة ذهبية لبناء مهارة سلوكية واجتماعية جديدة.<br>` +
-                    `<b>2. خطوات التدخل الموصى بها:</b><br>` +
-                    `• <b>التركيز على الإيجابية (P):</b> ابدأ دائماً بالتعزيز العلائقوي والمدح الوصفي الذي يربط الفعل بنقاط قوة طفلك (${strengths}).<br>` +
-                    `• <b>تطبيق الأفعال (A):</b> تجزئة الهدف السلوكي إلى خطوات يومية صغيرة وميسرة تضمن نجاح الطفل وتمنع الإحباط.<br>` +
-                    `• <b>التتبع والقياس:</b> قم بتسجيل الملاحظات اليومية في تبويب <b>منحنى العلاج</b> لرصد التحسن بدقة وموضوعية.`;
-                }
-
-                appState.chatHistory.push({ sender: 'spark', text: geminiReply });
-                renderScreen('ask_spark');
+                const strengths = appState.selectedStrengths.length > 0 ? appState.selectedStrengths.join('، ') : 'المثابرة، الفضول';
                 
-                const updatedContainer = document.getElementById('chatMessagesContainer');
-                if (updatedContainer) updatedContainer.scrollTop = updatedContainer.scrollHeight;
-            }, 500);
+                geminiReply = `<b>تحليل Gemini الموسع والمخصص لحالة ${childName} (عمر ${childAge} سنوات):</b><br><br>` +
+                `بناءً على استفسارك حول <i>"${userMsg}"</i> وفق منهجية <b>SPARK وعلم النفس الإيجابي للأخصائي ياسين الحموي</b>، إليك الخطة التوجيهية التفصيلية:<br><br>` +
+                `<b>1. الإطار المفاهيمي:</b> نتعامل مع هذا التحدي باعتباره فرصة لتعزيز المرونة النفسية وتطوير آليات التكيف الذاتي عبر نقاط القوة المتاحة (${strengths}).<br>` +
+                `<b>2. خطوات تطبيقية مقترحة:</b><br>` +
+                `• <b>التهيئة العاطفية:</b> خفض التوتر الأولي عبر التواصل البصري الهادئ.<br>` +
+                `• <b>التوجيه الإيجابي:</b> التركيز على تعزيز السلوكيات البديلة المرغوبة بدلاً من التركيز على العقاب.<br>` +
+                `• <b>المتابعة المستمرة:</b> رصد التغيرات رقمياً عبر تبويب <b>المنحنى البياني</b> لملاحظة مدى التحسن الأسبوعي.<br><br>` +
+                `<span style="color: #0d9488; font-size: 10px;">💡 ملاحظة: يمكنك إضافة مفتاح Google Gemini API الخاص بك في الأسفل لتفعيل الاستجابة الحية والمباشرة بالكامل.</span>`;
+            }
+
+            appState.chatHistory.push({ sender: 'spark', text: geminiReply });
+            saveStateToLocal();
+            renderScreen('ask_spark');
+            
+            const updatedContainer = document.getElementById('chatMessagesContainer');
+            if (updatedContainer) updatedContainer.scrollTop = updatedContainer.scrollHeight;
+        }
+
+        function saveApiKey() {
+            const keyInput = document.getElementById('apiKeyInput');
+            if(keyInput) {
+                appState.apiKey = keyInput.value.trim();
+                saveStateToLocal();
+                alert('تم حفظ مفتاح Gemini API بنجاح.');
+                renderScreen('ask_spark');
+            }
         }
 
         function renderScreen(id) {
@@ -213,7 +257,7 @@
                             
                             <div class="grid-2">
                                 ${userTypes.map(u => `
-                                    <button onclick="appState.userType='${u.name}'; switchScreen('create_case')" style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; text-align: right; background: #f8fafc; cursor: pointer;">
+                                    <button onclick="appState.userType='${u.name}'; saveStateToLocal(); switchScreen('create_case')" style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; text-align: right; background: #f8fafc; cursor: pointer;">
                                         <div style="font-size: 20px; margin-bottom: 4px;">${u.icon}</div>
                                         <div style="font-weight: bold; font-size: 12px; color: #334155;">${u.name}</div>
                                     </button>
@@ -225,19 +269,9 @@
 
                 case 'create_case':
                     const behaviors = [
-                        'نوبات الغضب والصراخ',
-                        'العناد ورفض الأوامر',
-                        'فرط الحركة وتشتت الانتباه',
-                        'كثرة استخدام الهاتف والألعاب الإلكترونية',
-                        'ضعف الالتزام بالواجبات المدرسية ورفض الدراسة',
-                        'العدوان والضرب',
-                        'الكذب',
-                        'السرقة',
-                        'الغيرة بين الإخوة',
-                        'مقاطعة الآخرين وعدم الصبر',
-                        'مشاكل النوم والروتين المسائي',
-                        'مشاكل الطعام والرفض الانتقائي',
-                        'مشكلة أخرى'
+                        'نوبات الغضب والصراخ', 'العناد ورفض الأوامر', 'فرط الحركة وتشتت الانتباه',
+                        'كثرة استخدام الهاتف والألعاب', 'ضعف الالتزام بالواجبات المدرسية', 'العدوان والضرب',
+                        'الكذب', 'السرقة', 'الغيرة بين الإخوة', 'مقاطعة الآخرين', 'مشاكل النوم', 'مشاكل الطعام', 'مشكلة أخرى'
                     ];
                     const isCustom = !behaviors.includes(appState.child.targetBehavior) && appState.child.targetBehavior !== '';
 
@@ -285,7 +319,7 @@
                     container.innerHTML = `
                         <div>
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                <button onclick="switchScreen('splash')" style="background: #fee2e2; color: #991b1b; border: none; padding: 5px 10px; border-radius: 8px; font-size: 10px; font-weight: bold; cursor: pointer;">🔄 حالة جديدة / الواجهة</button>
+                                <button onclick="switchScreen('splash')" style="background: #fee2e2; color: #991b1b; border: none; padding: 5px 10px; border-radius: 8px; font-size: 10px; font-weight: bold; cursor: pointer;">🔄 حالة جديدة</button>
                                 <span style="font-size: 10px; color: #0d9488; font-weight: bold;">(${appState.userType})</span>
                             </div>
 
@@ -300,15 +334,20 @@
 
                             <div class="gradient-bg" style="color: white; padding: 16px; border-radius: 16px; margin-bottom: 15px;">
                                 <span class="badge" style="background: rgba(255,255,255,0.2); color: white;">هدف اليوم السلوكي</span>
-                                <h4 style="font-size: 13px; font-weight: bold; margin-top: 8px; line-height: 1.5;">تخفيف حدة "${currentBehaviorDisplay}" باستخدام نقاط القوة المختارة (${appState.selectedStrengths.length}/5).</h4>
-                                <button onclick="switchScreen('treatment_curve')" class="btn" style="background: white; color: #0d9488; width: auto; padding: 6px 14px; font-size: 11px; margin-top: 10px;">عرض منحنى العلاج الحقيقي</button>
+                                <h4 style="font-size: 13px; font-weight: bold; margin-top: 8px; line-height: 1.5;">تخفيف حدة "${currentBehaviorDisplay}" باستخدام نقاط القوة (${appState.selectedStrengths.length}/5).</h4>
+                                <button onclick="switchScreen('treatment_curve')" class="btn" style="background: white; color: #0d9488; width: auto; padding: 6px 14px; font-size: 11px; margin-top: 10px;">عرض المنحنى والرسومات البيانية</button>
                             </div>
 
                             <div class="grid-2">
                                 <div onclick="switchScreen('treatment_curve')" class="card" style="cursor: pointer; border-color: #0d9488; background: #f0fdf4;">
                                     <div style="font-size: 20px;">📈</div>
-                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px; color: #0d9488;">منحنى العلاج الحقيقي</h5>
-                                    <p style="font-size: 10px; color: #64748b; margin-top: 2px;">تكرارات أيام الأسبوع رقمياً</p>
+                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px; color: #0d9488;">منحنى العلاج والرسم البياني</h5>
+                                    <p style="font-size: 10px; color: #64748b; margin-top: 2px;">تتبع رقمي وتوليد فوري</p>
+                                </div>
+                                <div onclick="switchScreen('spark_index')" class="card" style="cursor: pointer; border-color: #0284c7; background: #f0f9ff;">
+                                    <div style="font-size: 20px;">🌟</div>
+                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px; color: #0284c7;">مؤشر SPARK</h5>
+                                    <p style="font-size: 10px; color: #64748b; margin-top: 2px;">المؤشرات الخمسة الأساسية</p>
                                 </div>
                                 <div onclick="switchScreen('strengths')" class="card" style="cursor: pointer;">
                                     <div style="font-size: 20px;">✨</div>
@@ -320,22 +359,19 @@
                                     <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px;">تحليل ABC</h5>
                                     <p style="font-size: 10px; color: #64748b; margin-top: 2px;">السوابق والسلوك واللواحق</p>
                                 </div>
-                                <div onclick="switchScreen('intervention_plan')" class="card" style="cursor: pointer;">
+                            </div>
+
+                            <div class="grid-2" style="margin-top: 5px;">
+                                <div onclick="switchScreen('intervention_plan')" class="card" style="cursor: pointer; margin-bottom: 0;">
                                     <div style="font-size: 20px;">📋</div>
                                     <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px;">خطة التدخل</h5>
                                     <p style="font-size: 10px; color: #64748b; margin-top: 2px;">برنامج مبني على القوة</p>
                                 </div>
-                            </div>
-
-                            <div onclick="switchScreen('ask_spark')" style="background: #0f172a; color: white; padding: 14px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-top: 5px;">
-                                <div style="display: flex; gap: 10px; align-items: center;">
-                                    <span style="font-size: 20px;">🤖</span>
-                                    <div>
-                                        <h5 style="font-size: 12px; font-weight: bold;">شات Gemini و SPARK الذكي</h5>
-                                        <p style="font-size: 10px; color: #94a3b8;">محادثة مستمرة من الأخصائي ياسين الحموي</p>
-                                    </div>
+                                <div onclick="switchScreen('ask_spark')" class="card" style="cursor: pointer; background: #0f172a; color: white; margin-bottom: 0; border: none;">
+                                    <div style="font-size: 20px;">🤖</div>
+                                    <h5 style="font-size: 13px; font-weight: bold; margin-top: 6px; color: white;">شات Gemini والوكيل</h5>
+                                    <p style="font-size: 10px; color: #94a3b8; margin-top: 2px;">استشارة ذكية فورية</p>
                                 </div>
-                                <span style="color: #2dd4bf; font-weight: bold;">←</span>
                             </div>
                         </div>
                     `;
@@ -346,12 +382,12 @@
                     container.innerHTML = `
                         <div>
                             <button onclick="switchScreen('dashboard')" class="back-btn">← رجوع للرئيسية</button>
-                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">المنحنى البياني</span>
-                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">منحنى العلاج السلوكي الحقيقي</h2>
-                            <p style="font-size: 11px; color: #64748b; margin-bottom: 12px;">المحور العمودي يمثل عدد التكرارات (رقمياً)، والمحور الأفقي يمثل الأيام:</p>
+                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">المنحنى والرسومات</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">منحنى العلاج وتوليد الرسم البياني</h2>
+                            <p style="font-size: 11px; color: #64748b; margin-bottom: 12px;">أدخل التكرارات والأيام ثم اضغط "توليد الرسم البياني التفاعلي":</p>
                             
                             <div class="card" style="border-right: 4px solid #0284c7;">
-                                <h4 style="font-size: 12px; font-weight: bold; color: #0284c7; margin-bottom: 6px;">1. الخط القاعدي (أيام الأسبوع من السبت إلى الأربعاء)</h4>
+                                <h4 style="font-size: 12px; font-weight: bold; color: #0284c7; margin-bottom: 6px;">1. الخط القاعدي (أيام الأسبوع)</h4>
                                 ${daysOfWeek.map((day, idx) => `
                                     <div class="table-grid">
                                         <span>${day} (التكرارات):</span>
@@ -361,7 +397,7 @@
                             </div>
 
                             <div class="card" style="border-right: 4px solid #0d9488;">
-                                <h4 style="font-size: 12px; font-weight: bold; color: #0d9488; margin-bottom: 6px;">2. خط العلاج والتدخل (10 أيام متتالية - التكرارات)</h4>
+                                <h4 style="font-size: 12px; font-weight: bold; color: #0d9488; margin-bottom: 6px;">2. خط العلاج والتدخل (10 أيام)</h4>
                                 <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;">
                                     ${appState.curveData.intervention.map((val, idx) => `
                                         <div style="text-align:center;">
@@ -373,7 +409,7 @@
                             </div>
 
                             <div class="card" style="border-right: 4px solid #ea580c;">
-                                <h4 style="font-size: 12px; font-weight: bold; color: #ea580c; margin-bottom: 6px;">3. خط التتبع والمتابعة (5 أيام الأخيرة - التكرارات)</h4>
+                                <h4 style="font-size: 12px; font-weight: bold; color: #ea580c; margin-bottom: 6px;">3. خط التتبع والمتابعة (5 أيام)</h4>
                                 <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;">
                                     ${appState.curveData.followup.map((val, idx) => `
                                         <div style="text-align:center;">
@@ -384,7 +420,58 @@
                                 </div>
                             </div>
 
-                            <button onclick="saveTreatmentCurveReal()" class="btn btn-primary" style="margin-top: 5px;">حفظ واعتماد منحنى العلاج الحقيقي</button>
+                            <button onclick="saveAndGenerateChart()" class="btn btn-primary" style="margin-top: 5px; margin-bottom: 15px;">📊 حفظ وتوليد الرسم البياني التفاعلي</button>
+
+                            <!-- لوحة عرض الرسم البياني -->
+                            <div class="card" style="display: none; padding: 10px;" id="chartContainerCard">
+                                <h4 style="font-size: 12px; font-weight: bold; color: #0d9488; margin-bottom: 8px; text-align:center;">الرسم البياني لتطور سلوك الطفل</h4>
+                                <canvas id="sparkBehaviorChart" style="max-height: 250px;"></canvas>
+                            </div>
+                        </div>
+                    `;
+                    // توليد الرسم مباشرة إذا كانت البيانات محفوظة
+                    setTimeout(() => generateChartInstance(), 100);
+                    break;
+
+                case 'spark_index':
+                    container.innerHTML = `
+                        <div>
+                            <button onclick="switchScreen('dashboard')" class="back-btn">← رجوع للرئيسية</button>
+                            <span class="badge" style="background: #f0fdf4; color: #0d9488; float: left;">مؤشر SPARK</span>
+                            <h2 style="font-size: 18px; font-weight: bold; margin-top: 10px;">وحدة مؤشر SPARK التخصصية</h2>
+                            <p style="font-size: 11px; color: #64748b; margin-bottom: 12px;">المؤشرات الخمسة الأساسية لتعديل السلوك وبناء الشخصية:</p>
+                            
+                            <div class="card" style="border-right: 4px solid #0284c7;">
+                                <label style="font-size: 12px; font-weight: bold; color: #0284c7; display: block; margin-bottom: 4px;">S — الإيجابية ونقاط القوة</label>
+                                <p style="font-size: 10px; color: #64748b; margin-bottom: 4px;">أهم نقاط القوى المستخدمة لدى الطفل في حل المشكلات:</p>
+                                <textarea id="spark_S" class="textarea-field">${appState.sparkIndex.s}</textarea>
+                            </div>
+
+                            <div class="card" style="border-right: 4px solid #0d9488;">
+                                <label style="font-size: 12px; font-weight: bold; color: #0d9488; display: block; margin-bottom: 4px;">P — المشاعر الإيجابية والبناء</label>
+                                <p style="font-size: 10px; color: #64748b; margin-bottom: 4px;">أهم التمارين المستخدمة يومياً لتوليد المشاعر الإيجابية:</p>
+                                <textarea id="spark_P" class="textarea-field">${appState.sparkIndex.p}</textarea>
+                            </div>
+
+                            <div class="card" style="border-right: 4px solid #14b8a6;">
+                                <label style="font-size: 12px; font-weight: bold; color: #14b8a6; display: block; margin-bottom: 4px;">A — الفاعلية الذاتية وضبط الذات</label>
+                                <p style="font-size: 10px; color: #64748b; margin-bottom: 4px;">أهم الأنشطة اليومية لقيادة الذات وضبطها بفاعلية:</p>
+                                <textarea id="spark_A" class="textarea-field">${appState.sparkIndex.a}</textarea>
+                            </div>
+
+                            <div class="card" style="border-right: 4px solid #ea580c;">
+                                <label style="font-size: 12px; font-weight: bold; color: #ea580c; display: block; margin-bottom: 4px;">R — المرونة النفسية</label>
+                                <p style="font-size: 10px; color: #64748b; margin-bottom: 4px;">الأنشطة المتبعة عندما يتعثر الطفل أو يواجه مشكلة:</p>
+                                <textarea id="spark_R" class="textarea-field">${appState.sparkIndex.r}</textarea>
+                            </div>
+
+                            <div class="card" style="border-right: 4px solid #8b5cf6;">
+                                <label style="font-size: 12px; font-weight: bold; color: #8b5cf6; display: block; margin-bottom: 4px;">K — الطفولة والنمو الشامل</label>
+                                <p style="font-size: 10px; color: #64748b; margin-bottom: 4px;">خصائص النمو الحالية (معرفياً، جسدياً، نفسياً، اجتماعياً، أخلاقياً):</p>
+                                <textarea id="spark_K" class="textarea-field">${appState.sparkIndex.k}</textarea>
+                            </div>
+
+                            <button onclick="saveSparkIndexData()" class="btn btn-primary" style="margin-top: 10px;">حفظ مؤشر SPARK والعودة</button>
                         </div>
                     `;
                     break;
@@ -422,19 +509,19 @@
                             
                             <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
                                 <div class="card" style="border-right: 4px solid #0284c7; margin-bottom: 4px;">
-                                    <label style="font-size: 11px; font-weight: bold; color: #0284c7; display: block; margin-bottom: 2px;">A — سوابق السلوك والمثيرات القبلية (Antecedent)</label>
-                                    <textarea id="abcAnt" class="textarea-field" placeholder="ما الذي سبق السلوك؟">${appState.abcData.antecedent}</textarea>
+                                    <label style="font-size: 11px; font-weight: bold; color: #0284c7; display: block; margin-bottom: 2px;">A — سوابق السلوك والمثيرات (Antecedent)</label>
+                                    <textarea id="abcAnt" class="textarea-field">${appState.abcData.antecedent}</textarea>
                                 </div>
                                 <div class="card" style="border-right: 4px solid #0d9488; margin-bottom: 4px;">
                                     <label style="font-size: 11px; font-weight: bold; color: #0d9488; display: block; margin-bottom: 2px;">B — السلوك الفعلي الملاحظ (Behavior)</label>
-                                    <textarea id="abcBeh" class="textarea-field" placeholder="ماذا فعل الطفل تحديداً؟">${appState.abcData.behavior}</textarea>
+                                    <textarea id="abcBeh" class="textarea-field">${appState.abcData.behavior}</textarea>
                                 </div>
                                 <div class="card" style="border-right: 4px solid #ea580c; margin-bottom: 4px;">
                                     <label style="font-size: 11px; font-weight: bold; color: #ea580c; display: block; margin-bottom: 2px;">C — لواحق السلوك والنتائج (Consequence)</label>
-                                    <textarea id="abcCon" class="textarea-field" placeholder="ماذا حدث بعد السلوك مباشرة؟">${appState.abcData.consequence}</textarea>
+                                    <textarea id="abcCon" class="textarea-field">${appState.abcData.consequence}</textarea>
                                 </div>
                             </div>
-                            <button onclick="saveAbcData()" class="btn btn-primary" style="margin-top: 10px;">حفظ وتحليل والعودة للرئيسية</button>
+                            <button onclick="saveAbcData()" class="btn btn-primary" style="margin-top: 10px;">حفظ وتحديث والعودة للرئيسية</button>
                         </div>
                     `;
                     break;
@@ -467,28 +554,33 @@
 
                 case 'ask_spark':
                     container.innerHTML = `
-                        <div style="display: flex; flex-direction: column; height: 80vh; justify-content: space-between;">
+                        <div style="display: flex; flex-direction: column; height: 82vh; justify-content: space-between;">
                             <div>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                    <button onclick="switchScreen('dashboard')" class="ask-back-btn back-btn" style="margin:0;">← الرئيسية</button>
-                                    <span style="font-size: 10px; color: #0d9488; font-weight: bold;">شات Gemini و SPARK</span>
+                                    <button onclick="switchScreen('dashboard')" class="back-btn" style="margin:0;">← الرئيسية</button>
+                                    <span style="font-size: 10px; color: #0d9488; font-weight: bold;">شات Gemini و SPARK المباشر</span>
                                 </div>
-                                <h3 style="font-size: 15px; font-weight: bold; color: #1e293b; margin-top: 4px;">مستشار الذكاء الاصطناعي (Gemini)</h3>
-                                <p style="font-size: 10px; color: #64748b; margin-bottom: 8px;">محادثة مستمرة لدعم حالة ${appState.child.name || 'الطفل'} وفق علم النفس الإيجابي.</p>
+                                <h3 style="font-size: 15px; font-weight: bold; color: #1e293b; margin-top: 4px;">المستشار الذكي (Gemini API)</h3>
+                                <p style="font-size: 10px; color: #64748b; margin-bottom: 6px;">محادثة مستمرة لدعم حالة ${appState.child.name || 'الطفل'}.</p>
+                                
+                                <div style="display: flex; gap: 4px; margin-bottom: 8px;">
+                                    <input type="password" id="apiKeyInput" value="${appState.apiKey}" placeholder="أدخل مفتاح Gemini API هنا (اختياري للربط المباشر)..." class="input-field" style="margin:0; font-size:10px;" />
+                                    <button onclick="saveApiKey()" class="btn" style="background:#0284c7; color:white; width: auto; padding: 0 10px; font-size:11px;">حفظ المفتاح</button>
+                                </div>
                             </div>
 
-                            <div id="chatMessagesContainer" style="flex: 1; overflow-y: auto; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;">
+                            <div id="chatMessagesContainer" style="flex: 1; overflow-y: auto; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">
                                 ${appState.chatHistory.map(msg => `
                                     <div style="align-self: ${msg.sender === 'user' ? 'flex-start' : 'flex-end'}; max-width: 90%; background: ${msg.sender === 'user' ? '#e0f2fe' : '#f0fdf4'}; border: 1px solid ${msg.sender === 'user' ? '#bae6fd' : '#ccfbf1'}; padding: 10px; border-radius: 12px;">
-                                        <p style="font-size: 10px; font-weight: bold; color: ${msg.sender === 'user' ? '#0369a1' : '#0d9488'}; margin-bottom: 2px;">${msg.sender === 'user' ? 'أنت (المربّي / المختص)' : 'وكيل SPARK و Gemini (الأخصائي ياسين الحموي)'}</p>
+                                        <p style="font-size: 10px; font-weight: bold; color: ${msg.sender === 'user' ? '#0369a1' : '#0d9488'}; margin-bottom: 2px;">${msg.sender === 'user' ? 'أنت (المربّي / المختص)' : 'مستشار SPARK و Gemini'}</p>
                                         <p style="font-size: 11px; color: #334155; line-height: 1.5;">${msg.text}</p>
                                     </div>
                                 `).join('')}
                             </div>
 
                             <div style="display: flex; gap: 6px;">
-                                <input type="text" id="chatInput" placeholder="اكتب استفسارك أو مشكلتك هنا (مثلاً: ممكن تفصيل حول المرونة؟)..." class="input-field" style="margin:0;" onkeypress="if(event.key === 'Enter') handleGeminiContinuousChat()" />
-                                <button onclick="handleGeminiContinuousChat()" class="btn btn-primary" style="width: auto; padding: 0 16px;">إرسال</button>
+                                <input type="text" id="chatInput" placeholder="اكتب استفسارك هنا (مثلاً: كيف أتعامل مع العناد؟)..." class="input-field" style="margin:0;" onkeypress="if(event.key === 'Enter') handleGeminiContinuousChat()" />
+                                <button onclick="handleGeminiContinuousChat()" class="btn btn-primary" style="width: auto; padding: 0 14px;">إرسال</button>
                             </div>
                         </div>
                     `;
@@ -496,25 +588,84 @@
             }
         }
 
+        let currentChartObj = null;
+        function generateChartInstance() {
+            const ctx = document.getElementById('sparkBehaviorChart');
+            const cardContainer = document.getElementById('chartContainerCard');
+            if(!ctx) return;
+
+            cardContainer.style.display = 'block';
+
+            // تجميع البيانات
+            const baseVals = [];
+            for(let i=0; i<5; i++) baseVals.push(Number(document.getElementById(`base_${i}`).value) || 0);
+
+            const intVals = [];
+            for(let i=0; i<10; i++) intVals.push(Number(document.getElementById(`int_${i}`).value) || 0);
+
+            const folVals = [];
+            for(let i=0; i<5; i++) folVals.push(Number(document.getElementById(`fol_${i}`).value) || 0);
+
+            const labels = [
+                'سبت(ق)', 'أحد(ق)', 'إثنين(ق)', 'ثلاثاء(ق)', 'أربعاء(ق)',
+                'تدخل 1', 'تدخل 2', 'تدخل 3', 'تدخل 4', 'تدخل 5', 'تدخل 6', 'تدخل 7', 'تدخل 8', 'تدخل 9', 'تدخل 10',
+                'تتبع 1', 'تتبع 2', 'تتبع 3', 'تتبع 4', 'تتبع 5'
+            ];
+
+            const fullData = [...baseVals, ...intVals, ...folVals];
+
+            if(currentChartObj) {
+                currentChartObj.destroy();
+            }
+
+            currentChartObj = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'تكرارات السلوك المستهدف',
+                        data: fullData,
+                        borderColor: '#0d9488',
+                        backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, ticks: { font: { size: 10 } } },
+                        x: { ticks: { font: { size: 9 } } }
+                    }
+                }
+            });
+        }
+
+        function saveAndGenerateChart() {
+            for(let i=0; i<5; i++) appState.curveData.baseline[i] = Number(document.getElementById(`base_${i}`).value) || 0;
+            for(let i=0; i<10; i++) appState.curveData.intervention[i] = Number(document.getElementById(`int_${i}`).value) || 0;
+            for(let i=0; i<5; i++) appState.curveData.followup[i] = Number(document.getElementById(`fol_${i}`).value) || 0;
+            
+            saveStateToLocal();
+            generateChartInstance();
+            alert('تم حفظ البيانات وتوليد الرسم البياني التفاعلي بنجاح.');
+        }
+
         function saveChildData() {
             const name = document.getElementById('childName').value;
             const age = document.getElementById('childAge').value;
             const selectVal = document.getElementById('targetBehaviorSelect').value;
             
-            if(!name) {
-                alert('الرجاء إدخال اسم الطفل.');
-                return;
-            }
+            if(!name) { alert('الرجاء إدخال اسم الطفل.'); return; }
 
             appState.child.name = name;
             appState.child.age = age || '8';
             
             if (selectVal === 'مشكلة أخرى') {
                 const custom = document.getElementById('customBehaviorInput').value.trim();
-                if (!custom) {
-                    alert('الرجاء كتابة تفاصيل المشكلة الأخرى يدوياً.');
-                    return;
-                }
+                if (!custom) { alert('الرجاء كتابة تفاصيل المشكلة الأخرى يدوياً.'); return; }
                 appState.child.targetBehavior = 'مشكلة أخرى';
                 appState.child.customBehavior = custom;
             } else {
@@ -522,6 +673,7 @@
                 appState.child.customBehavior = '';
             }
 
+            saveStateToLocal();
             switchScreen('dashboard');
         }
 
@@ -529,21 +681,19 @@
             appState.abcData.antecedent = document.getElementById('abcAnt').value;
             appState.abcData.behavior = document.getElementById('abcBeh').value;
             appState.abcData.consequence = document.getElementById('abcCon').value;
+            saveStateToLocal();
             alert('تم حفظ وتحديث بيانات تحليل ABC بنجاح.');
             switchScreen('dashboard');
         }
 
-        function saveTreatmentCurveReal() {
-            for(let i=0; i<5; i++) {
-                appState.curveData.baseline[i] = Number(document.getElementById(`base_${i}`).value) || 0;
-            }
-            for(let i=0; i<10; i++) {
-                appState.curveData.intervention[i] = Number(document.getElementById(`int_${i}`).value) || 0;
-            }
-            for(let i=0; i<5; i++) {
-appState.curveData.followup[i] = Number(document.getElementById(`fol_${i}`).value) || 0;
-            }
-            alert('تم حفظ وتحديث منحنى العلاج الحقيقي بنجاح.');
+        function saveSparkIndexData() {
+            appState.sparkIndex.s = document.getElementById('spark_S').value;
+            appState.sparkIndex.p = document.getElementById('spark_P').value;
+            appState.sparkIndex.a = document.getElementById('spark_A').value;
+            appState.sparkIndex.r = document.getElementById('spark_R').value;
+            appState.sparkIndex.k = document.getElementById('spark_K').value;
+            saveStateToLocal();
+            alert('تم حفظ مؤشر SPARK الشامل بنجاح.');
             switchScreen('dashboard');
         }
 
